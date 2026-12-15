@@ -1,0 +1,295 @@
+import React, { useState } from 'react';
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Lightbulb,
+  Quote,
+  Sparkles,
+  Tag,
+} from 'lucide-react';
+import { StudyTopic } from '../types/study';
+
+interface SummariesViewProps {
+  topic: StudyTopic;
+  completedSections: string[];
+  onCompleteSection: (sectionId: string) => void;
+}
+
+export const SummariesView: React.FC<SummariesViewProps> = ({
+  topic,
+  completedSections,
+  onCompleteSection,
+}) => {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+
+  const section = topic.sections[activeIndex];
+  const isCompleted = completedSections.includes(section.id);
+  const chosenOption = selectedAnswers[section.id];
+  const isAnswered = chosenOption !== undefined;
+  const isCorrect = chosenOption === section.miniCheck.correctIndex;
+
+  const handleSelectMiniCheck = (idx: number) => {
+    setSelectedAnswers((prev) => ({ ...prev, [section.id]: idx }));
+    if (idx === section.miniCheck.correctIndex) {
+      onCompleteSection(section.id);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Chapter Horizontal Selector (great on mobile/iPad/desktop) */}
+      <div className="atlas-card rounded-2xl p-3 sm:p-4">
+        <div className="flex items-center justify-between mb-2.5 px-1">
+          <span className="text-xs font-bold text-[#4B5868]">
+            פרק {activeIndex + 1} מתוך {topic.sections.length} • {completedSections.length} הושלמו
+          </span>
+          <span className="text-xs text-[#B8862D] font-semibold">{section.pagesRef}</span>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {topic.sections.map((sec, idx) => {
+            const done = completedSections.includes(sec.id);
+            const active = idx === activeIndex;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => setActiveIndex(idx)}
+                className={`shrink-0 inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                  active
+                    ? 'bg-[#14263C] text-[#FAF5E8] border-[#14263C] shadow-sm'
+                    : done
+                      ? 'bg-[#2D6A4F]/10 text-[#2D6A4F] border-[#2D6A4F]/30 hover:bg-[#2D6A4F]/15'
+                      : 'bg-[#FAF5E8] text-[#14263C] border-[#E2D4B7] hover:border-[#B8862D]'
+                }`}
+              >
+                {done ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <span className="w-5 h-5 rounded-full bg-black/10 inline-flex items-center justify-center text-xs">
+                    {sec.order}
+                  </span>
+                )}
+                <span className="max-w-[170px] truncate">{sec.title}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Summary Card */}
+      <article className="atlas-card rounded-2xl p-5 sm:p-7 space-y-6">
+        {/* Header */}
+        <header className="space-y-2 border-b border-[#E2D4B7] pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F3E9D2] text-[#14263C] border border-[#E2D4B7] px-3 py-0.5 text-xs font-semibold">
+              <BookOpen className="w-3.5 h-3.5 text-[#B8862D]" />
+              פרק {section.order} • {section.pagesRef}
+            </span>
+            {isCompleted && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#2D6A4F]/12 text-[#2D6A4F] px-3 py-0.5 text-xs font-bold">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                סומן כנלמד!
+              </span>
+            )}
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-bold text-[#14263C]">{section.title}</h2>
+          <p className="text-sm sm:text-base text-[#4B5868]">{section.subtitle}</p>
+        </header>
+
+        {/* TL;DR Box */}
+        <div className="rounded-xl bg-[#14263C] text-[#FAF5E8] p-4 sm:p-5 space-y-1.5">
+          <div className="text-xs font-bold uppercase tracking-wide text-[#F4D38A]">
+            בשורה התחתונה (ב-10 שניות)
+          </div>
+          <p className="text-sm sm:text-base leading-relaxed">{section.tldr}</p>
+        </div>
+
+        {/* Simple Language Explanation Cards */}
+        <div className="space-y-3.5">
+          {section.simpleBullets.map((item, idx) => (
+            <div
+              key={idx}
+              className="rounded-xl bg-[#FAF5E8]/75 border border-[#E2D4B7] p-4 space-y-1.5"
+            >
+              <h3 className="text-base sm:text-lg font-bold text-[#14263C]">{item.heading}</h3>
+              <p className="text-sm sm:text-[15px] text-[#243447] leading-relaxed">{item.body}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Memory Hack Callout */}
+        <div className="rounded-xl bg-[#FFF6DF] border-2 border-[#D4A446]/60 p-4 sm:p-5 flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#D4A446]/25 text-[#8A6116] flex items-center justify-center shrink-0">
+            <Lightbulb className="w-5 h-5" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-bold text-base text-[#6E4C0E]">{section.memoryHack.title}</h3>
+            <p className="text-sm sm:text-[15px] text-[#3E2D0C] leading-relaxed">
+              {section.memoryHack.content}
+            </p>
+          </div>
+        </div>
+
+        {/* Optional Comparison Table */}
+        {section.comparisonTable && (
+          <div className="space-y-2.5">
+            <h3 className="text-lg font-bold text-[#14263C]">{section.comparisonTable.title}</h3>
+            <div className="overflow-x-auto rounded-xl border border-[#E2D4B7]">
+              <table className="w-full text-right border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#14263C] text-[#FAF5E8]">
+                    {section.comparisonTable.columns.map((col, cIdx) => (
+                      <th key={cIdx} className="p-3 font-bold border-l border-white/10 last:border-l-0">
+                        {col}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {section.comparisonTable.rows.map((row, rIdx) => (
+                    <tr
+                      key={rIdx}
+                      className={rIdx % 2 === 0 ? 'bg-[#FFFDF7]' : 'bg-[#FAF5E8]/80'}
+                    >
+                      {row.map((cell, cIdx) => (
+                        <td
+                          key={cIdx}
+                          className={`p-3 border-t border-l border-[#E2D4B7] last:border-l-0 align-top leading-relaxed ${
+                            cIdx === 0 ? 'font-bold text-[#14263C] min-w-[120px]' : 'text-[#243447]'
+                          }`}
+                        >
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Optional Primary Source Spotlight */}
+        {section.sourceSpotlight && (
+          <div className="rounded-xl bg-[#F7EFE1] border-r-4 border-[#B84A39] p-4 sm:p-5 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#B84A39]">
+              <Quote className="w-4 h-4" />
+              זרקור על מקור מהספר: {section.sourceSpotlight.title}
+            </div>
+            <blockquote className="font-serif-he text-base sm:text-lg text-[#14263C] italic leading-relaxed">
+              {section.sourceSpotlight.quote}
+            </blockquote>
+            <p className="text-sm text-[#4B5868] leading-relaxed">
+              <strong className="text-[#14263C]">מה חשוב לכתוב במבחן: </strong>
+              {section.sourceSpotlight.meaning}
+            </p>
+          </div>
+        )}
+
+        {/* Exam Keywords */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#4B5868]">
+            <Tag className="w-3.5 h-3.5 text-[#B8862D]" />
+            מילות מפתח שכדאי לשלב בתשובות במבחן:
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {section.examKeywords.map((kw, idx) => (
+              <span
+                key={idx}
+                className="rounded-lg bg-[#F3E9D2] border border-[#DFCCA6] text-[#14263C] px-2.5 py-1 text-xs sm:text-sm font-medium"
+              >
+                {kw}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Active Recall Mini Check */}
+        <div className="rounded-2xl bg-[#14263C]/[0.04] border border-[#14263C]/15 p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#14263C]">
+            <Sparkles className="w-4 h-4 text-[#B8862D]" />
+            בדקי את עצמך (שליפה פעילה לסיום הפרק)
+          </div>
+          <p className="text-sm sm:text-base font-semibold text-[#14263C]">
+            {section.miniCheck.question}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {section.miniCheck.options.map((opt, idx) => {
+              const selected = chosenOption === idx;
+              const isRightOpt = idx === section.miniCheck.correctIndex;
+              let btnStyle = 'bg-white border-[#E2D4B7] hover:border-[#B8862D] text-[#14263C]';
+              if (isAnswered) {
+                if (isRightOpt) {
+                  btnStyle = 'bg-[#2D6A4F]/12 border-[#2D6A4F] text-[#1D4D37] font-semibold';
+                } else if (selected && !isRightOpt) {
+                  btnStyle = 'bg-[#B84A39]/12 border-[#B84A39] text-[#8F3223]';
+                } else {
+                  btnStyle = 'bg-white/60 border-[#E2D4B7] text-[#4B5868] opacity-75';
+                }
+              }
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleSelectMiniCheck(idx)}
+                  className={`text-right rounded-xl border p-3 text-sm transition cursor-pointer ${btnStyle}`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+          {isAnswered && (
+            <div
+              className={`rounded-xl p-3 text-sm leading-relaxed ${
+                isCorrect
+                  ? 'bg-[#2D6A4F]/12 text-[#1D4D37] border border-[#2D6A4F]/30'
+                  : 'bg-[#B84A39]/10 text-[#8F3223] border border-[#B84A39]/30'
+              }`}
+            >
+              <strong>{isCorrect ? 'כל הכבוד! ' : 'כמעט! '}</strong>
+              {section.miniCheck.explanation}
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Prev / Next Navigation */}
+        <div className="flex items-center justify-between pt-2 border-t border-[#E2D4B7]">
+          <button
+            type="button"
+            disabled={activeIndex === 0}
+            onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold border border-[#E2D4B7] bg-[#FAF5E8] text-[#14263C] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <ChevronRight className="w-4 h-4" />
+            לפרק הקודם
+          </button>
+
+          {!isCompleted && (
+            <button
+              type="button"
+              onClick={() => onCompleteSection(section.id)}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold text-[#2D6A4F] hover:bg-[#2D6A4F]/10 transition cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              סמני פרק כנלמד
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={activeIndex === topic.sections.length - 1}
+            onClick={() => setActiveIndex((i) => Math.min(topic.sections.length - 1, i + 1))}
+            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold bg-[#14263C] text-[#FAF5E8] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+          >
+            לפרק הבא
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        </div>
+      </article>
+    </div>
+  );
+};

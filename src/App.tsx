@@ -23,6 +23,7 @@ import { GamesView } from './components/GamesView';
 import { BlitzQuizView } from './components/BlitzQuizView';
 import { SampleExamView } from './components/SampleExamView';
 import { SubjectSwitcherModal } from './components/SubjectSwitcherModal';
+import { FeedbackWidget } from './components/FeedbackWidget';
 
 const NAV_ITEMS: { id: StudyMode; label: string; shortLabel: string; icon: React.ReactNode }[] = [
   { id: 'overview', label: 'מפת המסע', shortLabel: 'ראשי', icon: <Map className="w-4 h-4" /> },
@@ -290,6 +291,13 @@ export function App() {
           setMode('overview');
         }}
         onClose={() => setSwitcherOpen(false)}
+      />
+
+      {/* Persistent Maayan Feedback Widget */}
+      <FeedbackWidget
+        subjectName={subject.name}
+        topicTitle={topic.shortTitle}
+        screenLabel={NAV_ITEMS.find((n) => n.id === mode)?.label ?? mode}
       />
     </div>
   );

@@ -112,6 +112,15 @@ export interface SourceDetectiveItem {
   explanation: string;
 }
 
+export interface GlossaryEntry {
+  term: string;
+  aliases?: string[];
+  definition: string;
+  exampleOrTip?: string;
+  sectionId: string;
+  pageRef?: string;
+}
+
 export interface StudyTopic {
   id: string;
   title: string;
@@ -125,6 +134,7 @@ export interface StudyTopic {
     points: string[];
   }[];
   sections: SummarySection[];
+  glossary: GlossaryEntry[];
   flashcards: Flashcard[];
   quizQuestions: QuizQuestion[];
   openExamQuestions: ExamOpenQuestion[];

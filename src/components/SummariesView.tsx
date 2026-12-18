@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  BookA,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
@@ -8,8 +9,10 @@ import {
   Quote,
   Sparkles,
   Tag,
+  X,
 } from 'lucide-react';
-import { StudyTopic } from '../types/study';
+import { GlossaryEntry, StudyTopic } from '../types/study';
+import { GlossaryModal } from './GlossaryModal';
 
 interface SummariesViewProps {
   topic: StudyTopic;
@@ -24,8 +27,21 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+  const [activeKeyword, setActiveKeyword] = useState<string | null>(null);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
 
   const section = topic.sections[activeIndex];
+
+  const findGlossaryEntry = (kw: string): GlossaryEntry | undefined => {
+    const clean = kw.trim();
+    return (
+      topic.glossary.find((g) => g.term === clean) ||
+      topic.glossary.find((g) => (g.aliases ?? []).includes(clean)) ||
+      topic.glossary.find((g) => g.term.includes(clean) || clean.includes(g.term))
+    );
+  };
+
+  const activeEntry = activeKeyword ? findGlossaryEntry(activeKeyword) : undefined;
   const isCompleted = completedSections.includes(section.id);
   const chosenOption = selectedAnswers[section.id];
   const isAnswered = chosenOption !== undefined;
@@ -42,11 +58,21 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
     <div className="space-y-5">
       {/* Chapter Horizontal Selector (great on mobile/iPad/desktop) */}
       <div className="atlas-card rounded-2xl p-3 sm:p-4">
-        <div className="flex items-center justify-between mb-2.5 px-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
           <span className="text-xs font-bold text-[#4B5868]">
             פרק {activeIndex + 1} מתוך {topic.sections.length} • {completedSections.length} הושלמו
           </span>
-          <span className="text-xs text-[#B8862D] font-semibold">{section.pagesRef}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setGlossaryOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#14263C] hover:bg-[#1E3756] text-[#F4D38A] px-3 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
+            >
+              <BookA className="w-3.5 h-3.5" />
+              מילון מושגים ({topic.glossary.length})
+            </button>
+            <span className="text-xs text-[#B8862D] font-semibold">{section.pagesRef}</span>
+          </div>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1">
           {topic.sections.map((sec, idx) => {
@@ -56,7 +82,10 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
               <button
                 key={sec.id}
                 type="button"
-                onClick={() => setActiveIndex(idx)}
+                onClick={() => {
+                  setActiveIndex(idx);
+                  setActiveKeyword(null);
+                }}
                 className={`shrink-0 inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold border transition cursor-pointer ${
                   active
                     ? 'bg-[#14263C] text-[#FAF5E8] border-[#14263C] shadow-sm'
@@ -189,22 +218,73 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
           </div>
         )}
 
-        {/* Exam Keywords */}
-        <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#4B5868]">
-            <Tag className="w-3.5 h-3.5 text-[#B8862D]" />
-            מילות מפתח שכדאי לשלב בתשובות במבחן:
+        {/* Interactive Exam Keywords with Instant Definition Popover */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#4B5868]">
+              <Tag className="w-3.5 h-3.5 text-[#B8862D]" />
+              מילות מפתח למבחן — לחצי על כל מילה לפירוש מיידי:
+            </div>
+            <button
+              type="button"
+              onClick={() => setGlossaryOpen(true)}
+              className="text-xs font-bold text-[#B84A39] hover:underline cursor-pointer"
+            >
+              פתחי את המילון המלא →
+            </button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {section.examKeywords.map((kw, idx) => (
-              <span
-                key={idx}
-                className="rounded-lg bg-[#F3E9D2] border border-[#DFCCA6] text-[#14263C] px-2.5 py-1 text-xs sm:text-sm font-medium"
-              >
-                {kw}
-              </span>
-            ))}
+            {section.examKeywords.map((kw, idx) => {
+              const isSelected = activeKeyword === kw;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActiveKeyword(isSelected ? null : kw)}
+                  className={`rounded-lg px-3 py-1.5 text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#14263C] text-[#F4D38A] border-[#14263C] shadow-sm'
+                      : 'bg-[#F3E9D2] border-[#DFCCA6] text-[#14263C] hover:border-[#B8862D] hover:bg-[#EBDCBA]'
+                  }`}
+                >
+                  {kw}
+                </button>
+              );
+            })}
           </div>
+
+          {/* Instant Inline Definition Card */}
+          {activeKeyword && activeEntry && (
+            <div className="rounded-xl bg-[#FFFDF7] border-2 border-[#D4A446] p-4 shadow-md space-y-1.5 animate-fade-in">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BookA className="w-4 h-4 text-[#B8862D] shrink-0" />
+                  <h4 className="font-bold text-sm sm:text-base text-[#14263C]">
+                    {activeEntry.term}
+                  </h4>
+                  {activeEntry.pageRef && (
+                    <span className="rounded-md bg-[#F3E9D2] text-[#8A6116] px-2 py-0.5 text-[11px] font-bold">
+                      {activeEntry.pageRef}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveKeyword(null)}
+                  aria-label="סגור פירוש"
+                  className="rounded-md p-1 text-[#4B5868] hover:bg-[#F3E9D2] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-sm text-[#243447] leading-relaxed">{activeEntry.definition}</p>
+              {activeEntry.exampleOrTip && (
+                <p className="text-xs text-[#2D6A4F] font-semibold">
+                  טיפ למבחן: {activeEntry.exampleOrTip}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Active Recall Mini Check */}
@@ -261,7 +341,10 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
           <button
             type="button"
             disabled={activeIndex === 0}
-            onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+            onClick={() => {
+              setActiveIndex((i) => Math.max(0, i - 1));
+              setActiveKeyword(null);
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold border border-[#E2D4B7] bg-[#FAF5E8] text-[#14263C] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >
             <ChevronRight className="w-4 h-4" />
@@ -282,7 +365,10 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
           <button
             type="button"
             disabled={activeIndex === topic.sections.length - 1}
-            onClick={() => setActiveIndex((i) => Math.min(topic.sections.length - 1, i + 1))}
+            onClick={() => {
+              setActiveIndex((i) => Math.min(topic.sections.length - 1, i + 1));
+              setActiveKeyword(null);
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold bg-[#14263C] text-[#FAF5E8] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >
             לפרק הבא
@@ -290,6 +376,8 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
           </button>
         </div>
       </article>
+
+      <GlossaryModal isOpen={glossaryOpen} topic={topic} onClose={() => setGlossaryOpen(false)} />
     </div>
   );
 };

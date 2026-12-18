@@ -12,6 +12,7 @@
 
 const FOLDER_ID = '1bJHNOO3bc_i-oYtS9C2yQl8phZK6U4hC';
 const SHEET_ID = '1o7PkEpabRLjqTSYOYEBXsz1IQNkKGAnM_uPR9_MikZU';
+const NOTIFY_EMAIL = '18noam.photos@gmail.com';
 const MAX_IMAGES = 3;
 
 function jsonResponse(payload) {
@@ -103,6 +104,37 @@ function doPost(e) {
       'חדש',
       '',
     ]);
+
+    // Instant Email Push Notification
+    try {
+      const emailSubject =
+        '[פידבק ממעיין] ' + String(data.category || 'הערה חדשה') + ' — ' + String(data.screen || '');
+      const emailBody = [
+        'התקבל פידבק חדש ממעיין באתר הלימוד!',
+        '',
+        'מזהה: ' + feedbackId,
+        'תאריך: ' + formattedDate,
+        'מקצוע / נושא: ' + String(data.subject || '') + ' — ' + String(data.topic || ''),
+        'מסך באתר: ' + String(data.screen || ''),
+        'קטגוריה: ' + String(data.category || ''),
+        'מכשיר: ' + String(data.device || ''),
+        '',
+        'ההודעה של מעיין:',
+        message,
+        '',
+        screenshotUrls.length > 0
+          ? 'צילומי מסך:\n' + screenshotUrls.join('\n')
+          : 'צילומי מסך: לא צורפו',
+        '',
+        'קישור לגיליון הפידבקים:',
+        'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit',
+      ].join('\n');
+
+      MailApp.sendEmail(NOTIFY_EMAIL, emailSubject, emailBody);
+    } catch (mailErr) {
+      // Do not fail feedback save if email quota/permission hiccups
+      console.error('Email notify failed:', mailErr);
+    }
 
     return jsonResponse({
       ok: true,

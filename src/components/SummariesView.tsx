@@ -8,22 +8,66 @@ import {
   Lightbulb,
   Quote,
   Sparkles,
+  Star,
   Tag,
   X,
 } from 'lucide-react';
-import { GlossaryEntry, StudyTopic } from '../types/study';
+import { GlossaryEntry, SavedItem, StudyTopic } from '../types/study';
+import { useLongPress } from '../hooks/useLongPress';
 import { GlossaryModal } from './GlossaryModal';
 
 interface SummariesViewProps {
   topic: StudyTopic;
   completedSections: string[];
+  savedItemIds: Set<string>;
   onCompleteSection: (sectionId: string) => void;
+  onToggleSave: (item: Omit<SavedItem, 'savedAt'>) => void;
 }
+
+const SummaryBulletCard: React.FC<{
+  heading: string;
+  body: string;
+  isSaved: boolean;
+  onToggleSave: () => void;
+}> = ({ heading, body, isSaved, onToggleSave }) => {
+  const longPress = useLongPress(onToggleSave);
+  return (
+    <div
+      {...longPress}
+      className={`rounded-xl border p-4 space-y-1.5 select-none transition ${
+        isSaved
+          ? 'bg-[#FFF6DF] border-[#D4A446]'
+          : 'bg-[#FAF5E8]/75 border-[#E2D4B7]'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-base sm:text-lg font-bold text-[#14263C]">{heading}</h3>
+        <button
+          type="button"
+          onClick={onToggleSave}
+          aria-label={isSaved ? 'הסר מתיקיית חשובים למבחן' : 'שמור בתיקיית חשובים למבחן'}
+          title={isSaved ? 'שמור בחשובים למבחן (לחצי להסרה)' : 'שמור בתיקיית "חשובים למבחן"'}
+          className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition cursor-pointer ${
+            isSaved
+              ? 'bg-[#D4A446]/25 text-[#7A5410]'
+              : 'text-[#4B5868] hover:bg-[#E7D8B6]/60 hover:text-[#7A5410]'
+          }`}
+        >
+          <Star className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+          <span className="hidden sm:inline">{isSaved ? 'שמור' : 'שמירה'}</span>
+        </button>
+      </div>
+      <p className="text-sm sm:text-[15px] text-[#243447] leading-relaxed">{body}</p>
+    </div>
+  );
+};
 
 export const SummariesView: React.FC<SummariesViewProps> = ({
   topic,
   completedSections,
+  savedItemIds,
   onCompleteSection,
+  onToggleSave,
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
@@ -137,16 +181,31 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
         </div>
 
         {/* Simple Language Explanation Cards */}
-        <div className="space-y-3.5">
-          {section.simpleBullets.map((item, idx) => (
-            <div
-              key={idx}
-              className="rounded-xl bg-[#FAF5E8]/75 border border-[#E2D4B7] p-4 space-y-1.5"
-            >
-              <h3 className="text-base sm:text-lg font-bold text-[#14263C]">{item.heading}</h3>
-              <p className="text-sm sm:text-[15px] text-[#243447] leading-relaxed">{item.body}</p>
-            </div>
-          ))}
+        <div className="space-y-3">
+          <div className="flex items-center gap-1.5 text-xs text-[#8A6116] font-medium">
+            <Star className="w-3.5 h-3.5 fill-current shrink-0" />
+            טיפ: לחיצה ארוכה (או על ה-⭐) על כל סעיף או מושג שומרת אותו בתיקיית ״חשובים למבחן״
+          </div>
+          {section.simpleBullets.map((item, idx) => {
+            const bulletId = `summary:${section.id}:${idx}`;
+            return (
+              <SummaryBulletCard
+                key={bulletId}
+                heading={item.heading}
+                body={item.body}
+                isSaved={savedItemIds.has(bulletId)}
+                onToggleSave={() =>
+                  onToggleSave({
+                    id: bulletId,
+                    kind: 'summary',
+                    title: item.heading,
+                    content: item.body,
+                    meta: `פרק ${section.order} • ${section.pagesRef}`,
+                  })
+                }
+              />
+            );
+          })}
         </div>
 
         {/* Memory Hack Callout */}
@@ -268,14 +327,42 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
                     </span>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveKeyword(null)}
-                  aria-label="סגור פירוש"
-                  className="rounded-md p-1 text-[#4B5868] hover:bg-[#F3E9D2] cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onToggleSave({
+                        id: `term:${activeEntry.term}`,
+                        kind: 'term',
+                        title: activeEntry.term,
+                        content: activeEntry.exampleOrTip
+                          ? `${activeEntry.definition}\n\nטיפ למבחן: ${activeEntry.exampleOrTip}`
+                          : activeEntry.definition,
+                        meta: activeEntry.pageRef ? `מילון • ${activeEntry.pageRef}` : 'מילון מושגים',
+                      })
+                    }
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition cursor-pointer ${
+                      savedItemIds.has(`term:${activeEntry.term}`)
+                        ? 'bg-[#D4A446]/25 text-[#7A5410]'
+                        : 'text-[#4B5868] hover:bg-[#F3E9D2]'
+                    }`}
+                  >
+                    <Star
+                      className={`w-3.5 h-3.5 ${
+                        savedItemIds.has(`term:${activeEntry.term}`) ? 'fill-current' : ''
+                      }`}
+                    />
+                    {savedItemIds.has(`term:${activeEntry.term}`) ? 'שמור' : 'שמור למבחן'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveKeyword(null)}
+                    aria-label="סגור פירוש"
+                    className="rounded-md p-1 text-[#4B5868] hover:bg-[#F3E9D2] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
               <p className="text-sm text-[#243447] leading-relaxed">{activeEntry.definition}</p>
               {activeEntry.exampleOrTip && (
@@ -377,7 +464,13 @@ export const SummariesView: React.FC<SummariesViewProps> = ({
         </div>
       </article>
 
-      <GlossaryModal isOpen={glossaryOpen} topic={topic} onClose={() => setGlossaryOpen(false)} />
+      <GlossaryModal
+        isOpen={glossaryOpen}
+        topic={topic}
+        savedItemIds={savedItemIds}
+        onToggleSave={onToggleSave}
+        onClose={() => setGlossaryOpen(false)}
+      />
     </div>
   );
 };

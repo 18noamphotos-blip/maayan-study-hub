@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CardMastery, TopicProgress } from '../types/study';
+import { CardMastery, SavedItem, TopicProgress } from '../types/study';
 
 const STORAGE_PREFIX = 'maayan-study-hub:v1:';
 
@@ -11,6 +11,7 @@ const DEFAULT_PROGRESS: TopicProgress = {
   answeredQuestions: {},
   examBestPercent: 0,
   matchBestTimeSec: null,
+  savedItems: [],
   xp: 0,
 };
 
@@ -103,6 +104,33 @@ export function useStudyProgress(topicId: string) {
     }));
   }, []);
 
+  const toggleSavedItem = useCallback((item: Omit<SavedItem, 'savedAt'>): boolean => {
+    let added = false;
+    setProgress((prev) => {
+      const exists = prev.savedItems.some((s) => s.id === item.id);
+      if (exists) {
+        added = false;
+        return {
+          ...prev,
+          savedItems: prev.savedItems.filter((s) => s.id !== item.id),
+        };
+      }
+      added = true;
+      return {
+        ...prev,
+        savedItems: [{ ...item, savedAt: Date.now() }, ...prev.savedItems],
+      };
+    });
+    return added;
+  }, []);
+
+  const removeSavedItem = useCallback((itemId: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      savedItems: prev.savedItems.filter((s) => s.id !== itemId),
+    }));
+  }, []);
+
   const resetProgress = useCallback(() => {
     setProgress(DEFAULT_PROGRESS);
   }, []);
@@ -115,6 +143,8 @@ export function useStudyProgress(topicId: string) {
     recordBlitzFinish,
     recordExamFinish,
     recordMatchFinish,
+    toggleSavedItem,
+    removeSavedItem,
     resetProgress,
   };
 }

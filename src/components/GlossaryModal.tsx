@@ -1,14 +1,70 @@
 import React, { useMemo, useState } from 'react';
-import { BookA, Search, X } from 'lucide-react';
-import { StudyTopic } from '../types/study';
+import { BookA, Search, Star, X } from 'lucide-react';
+import { GlossaryEntry, SavedItem, StudyTopic } from '../types/study';
+import { useLongPress } from '../hooks/useLongPress';
 
 interface GlossaryModalProps {
   isOpen: boolean;
   topic: StudyTopic;
+  savedItemIds: Set<string>;
+  onToggleSave: (item: Omit<SavedItem, 'savedAt'>) => void;
   onClose: () => void;
 }
 
-export const GlossaryModal: React.FC<GlossaryModalProps> = ({ isOpen, topic, onClose }) => {
+const GlossaryRow: React.FC<{
+  entry: GlossaryEntry;
+  isSaved: boolean;
+  onToggle: () => void;
+}> = ({ entry, isSaved, onToggle }) => {
+  const longPress = useLongPress(onToggle);
+  return (
+    <div
+      {...longPress}
+      className={`rounded-xl border p-3.5 sm:p-4 space-y-1.5 select-none transition ${
+        isSaved
+          ? 'bg-[#FFF6DF] border-[#D4A446]'
+          : 'bg-[#FAF5E8]/80 border-[#E2D4B7]'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <h3 className="font-bold text-base text-[#14263C]">{entry.term}</h3>
+          {entry.pageRef && (
+            <span className="shrink-0 rounded-md bg-[#F3E9D2] text-[#8A6116] px-2 py-0.5 text-[11px] font-bold">
+              {entry.pageRef}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={isSaved ? 'הסר מחשובים למבחן' : 'שמור בחשובים למבחן'}
+          className={`shrink-0 rounded-lg p-1.5 transition cursor-pointer ${
+            isSaved
+              ? 'bg-[#D4A446]/25 text-[#8A6116]'
+              : 'text-[#4B5868] hover:bg-[#E7D8B6]/60 hover:text-[#8A6116]'
+          }`}
+        >
+          <Star className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+        </button>
+      </div>
+      <p className="text-sm text-[#243447] leading-relaxed">{entry.definition}</p>
+      {entry.exampleOrTip && (
+        <p className="text-xs text-[#2D6A4F] font-medium pt-0.5">
+          <strong>טיפ למבחן:</strong> {entry.exampleOrTip}
+        </p>
+      )}
+    </div>
+  );
+};
+
+export const GlossaryModal: React.FC<GlossaryModalProps> = ({
+  isOpen,
+  topic,
+  savedItemIds,
+  onToggleSave,
+  onClose,
+}) => {
   const [query, setQuery] = useState('');
   const [selectedSectionId, setSelectedSectionId] = useState<string>('all');
 
@@ -110,27 +166,27 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ isOpen, topic, onC
               לא נמצאו מושגים התואמים ל-"{query}". נסי מילה אחרת!
             </div>
           ) : (
-            filtered.map((entry, idx) => (
-              <div
-                key={`${entry.term}-${idx}`}
-                className="rounded-xl bg-[#FAF5E8]/80 border border-[#E2D4B7] p-3.5 sm:p-4 space-y-1.5"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-bold text-base text-[#14263C]">{entry.term}</h3>
-                  {entry.pageRef && (
-                    <span className="shrink-0 rounded-md bg-[#F3E9D2] text-[#8A6116] px-2 py-0.5 text-[11px] font-bold">
-                      {entry.pageRef}
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm text-[#243447] leading-relaxed">{entry.definition}</p>
-                {entry.exampleOrTip && (
-                  <p className="text-xs text-[#2D6A4F] font-medium pt-0.5">
-                    <strong>טיפ למבחן:</strong> {entry.exampleOrTip}
-                  </p>
-                )}
-              </div>
-            ))
+            filtered.map((entry, idx) => {
+              const itemId = `term:${entry.term}`;
+              return (
+                <GlossaryRow
+                  key={`${entry.term}-${idx}`}
+                  entry={entry}
+                  isSaved={savedItemIds.has(itemId)}
+                  onToggle={() =>
+                    onToggleSave({
+                      id: itemId,
+                      kind: 'term',
+                      title: entry.term,
+                      content: entry.exampleOrTip
+                        ? `${entry.definition}\n\nטיפ למבחן: ${entry.exampleOrTip}`
+                        : entry.definition,
+                      meta: entry.pageRef ? `מילון • ${entry.pageRef}` : 'מילון מושגים',
+                    })
+                  }
+                />
+              );
+            })
           )}
         </div>
       </div>

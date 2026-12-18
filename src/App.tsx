@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Compass,
@@ -10,12 +10,13 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Star,
   Timer,
   Zap,
 } from 'lucide-react';
 import { DEFAULT_SUBJECT_ID, DEFAULT_TOPIC_ID, SUBJECTS } from './data/subjects';
 import { useStudyProgress } from './hooks/useStudyProgress';
-import { StudyMode } from './types/study';
+import { SavedItem, StudyMode } from './types/study';
 import { OverviewView } from './components/OverviewView';
 import { SummariesView } from './components/SummariesView';
 import { FlashcardsView } from './components/FlashcardsView';
@@ -24,6 +25,7 @@ import { BlitzQuizView } from './components/BlitzQuizView';
 import { SampleExamView } from './components/SampleExamView';
 import { SubjectSwitcherModal } from './components/SubjectSwitcherModal';
 import { FeedbackWidget } from './components/FeedbackWidget';
+import { SavedFolderModal } from './components/SavedFolderModal';
 
 const NAV_ITEMS: { id: StudyMode; label: string; shortLabel: string; icon: React.ReactNode }[] = [
   { id: 'overview', label: 'מפת המסע', shortLabel: 'ראשי', icon: <Map className="w-4 h-4" /> },
@@ -41,6 +43,9 @@ export function App() {
   const [topicId, setTopicId] = useState(DEFAULT_TOPIC_ID);
   const [mode, setMode] = useState<StudyMode>('overview');
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [savedFolderOpen, setSavedFolderOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   // Subtle 15-min focus timer
   const [timerOpen, setTimerOpen] = useState(false);
@@ -58,7 +63,24 @@ export function App() {
     recordBlitzFinish,
     recordExamFinish,
     recordMatchFinish,
+    toggleSavedItem,
+    removeSavedItem,
   } = useStudyProgress(topic.id);
+
+  const savedItemIds = useMemo(
+    () => new Set((progress.savedItems ?? []).map((i) => i.id)),
+    [progress.savedItems]
+  );
+
+  const handleToggleSave = (item: Omit<SavedItem, 'savedAt'>) => {
+    const alreadySaved = savedItemIds.has(item.id);
+    toggleSavedItem(item);
+    setToastMsg(
+      alreadySaved ? 'הוסר מתיקיית ״חשובים למבחן״' : 'נשמר בתיקיית ״חשובים למבחן״ ⭐'
+    );
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2200);
+  };
 
   // Apply subject theme tokens dynamically for multi-subject extensibility
   useEffect(() => {
@@ -172,6 +194,20 @@ export function App() {
               )}
             </div>
 
+            {/* Important for Exam Saved Folder Button */}
+            <button
+              type="button"
+              onClick={() => setSavedFolderOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFF6DF] hover:bg-[#F7E7BD] border border-[#D4A446]/65 px-2.5 sm:px-3 py-2 text-xs font-bold text-[#7A5410] transition cursor-pointer"
+              title="תיקיית חשובים למבחן"
+            >
+              <Star className="w-3.5 h-3.5 fill-current shrink-0" />
+              <span className="hidden sm:inline">חשובים למבחן</span>
+              <span className="rounded-full bg-[#14263C] text-[#F4D38A] px-1.5 py-0.2 text-[10px] font-extrabold tabular-nums">
+                {(progress.savedItems ?? []).length}
+              </span>
+            </button>
+
             {/* Subtle Modular Subject Switcher */}
             <button
               type="button"
@@ -221,14 +257,18 @@ export function App() {
           <SummariesView
             topic={topic}
             completedSections={progress.completedSections}
+            savedItemIds={savedItemIds}
             onCompleteSection={markSectionComplete}
+            onToggleSave={handleToggleSave}
           />
         )}
         {mode === 'flashcards' && (
           <FlashcardsView
             topic={topic}
             cardMastery={progress.cardMastery}
+            savedItemIds={savedItemIds}
             onRateCard={rateFlashcard}
+            onToggleSave={handleToggleSave}
           />
         )}
         {mode === 'games' && (
@@ -292,6 +332,21 @@ export function App() {
         }}
         onClose={() => setSwitcherOpen(false)}
       />
+
+      {/* Saved "Important for Exam" Folder Modal */}
+      <SavedFolderModal
+        isOpen={savedFolderOpen}
+        items={progress.savedItems ?? []}
+        onRemove={removeSavedItem}
+        onClose={() => setSavedFolderOpen(false)}
+      />
+
+      {/* Save/Remove Toast */}
+      {toastMsg && (
+        <div className="fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#14263C] text-[#F4D38A] border border-[#D4A446]/60 px-4 py-2 text-xs sm:text-sm font-bold shadow-xl pointer-events-none">
+          {toastMsg}
+        </div>
+      )}
 
       {/* Persistent Maayan Feedback Widget */}
       <FeedbackWidget

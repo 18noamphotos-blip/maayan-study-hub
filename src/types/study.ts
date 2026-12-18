@@ -163,6 +163,15 @@ export type StudyMode =
 
 export type CardMastery = 'unseen' | 'hard' | 'almost' | 'mastered';
 
+export interface SavedItem {
+  id: string;
+  kind: 'summary' | 'term';
+  title: string;
+  content: string;
+  meta?: string;
+  savedAt: number;
+}
+
 export interface TopicProgress {
   completedSections: string[];
   cardMastery: Record<string, CardMastery>;
@@ -171,5 +180,6 @@ export interface TopicProgress {
   answeredQuestions: Record<string, boolean>;
   examBestPercent: number;
   matchBestTimeSec: number | null;
+  savedItems: SavedItem[];
   xp: number;
 }

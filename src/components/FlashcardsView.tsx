@@ -8,19 +8,24 @@ import {
   RotateCw,
   Shuffle,
   Sparkles,
+  Star,
 } from 'lucide-react';
-import { CardMastery, StudyTopic } from '../types/study';
+import { CardMastery, SavedItem, StudyTopic } from '../types/study';
 
 interface FlashcardsViewProps {
   topic: StudyTopic;
   cardMastery: Record<string, CardMastery>;
+  savedItemIds: Set<string>;
   onRateCard: (cardId: string, rating: CardMastery) => void;
+  onToggleSave: (item: Omit<SavedItem, 'savedAt'>) => void;
 }
 
 export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   topic,
   cardMastery,
+  savedItemIds,
   onRateCard,
+  onToggleSave,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('הכל');
   const [onlyUnmastered, setOnlyUnmastered] = useState(false);
@@ -167,9 +172,36 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs font-semibold text-[#4B5868] px-1">
             <span>
-              כרטיסייה {safeIdx + 1} מתוך {deck.length}
+              כרטיסייה {safeIdx + 1} מתוך {deck.length} • {activeCard.category}
             </span>
-            <span>קטגוריה: {activeCard.category}</span>
+            <button
+              type="button"
+              onClick={() =>
+                onToggleSave({
+                  id: `term:card:${activeCard.id}`,
+                  kind: 'term',
+                  title: activeCard.front,
+                  content: activeCard.tip
+                    ? `${activeCard.back}\n\nטיפ למבחן: ${activeCard.tip}`
+                    : activeCard.back,
+                  meta: `כרטיסייה • ${activeCard.category}`,
+                })
+              }
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold border transition cursor-pointer ${
+                savedItemIds.has(`term:card:${activeCard.id}`)
+                  ? 'bg-[#FFF6DF] border-[#D4A446] text-[#7A5410]'
+                  : 'bg-[#FFFDF7] border-[#E2D4B7] text-[#4B5868] hover:border-[#B8862D]'
+              }`}
+            >
+              <Star
+                className={`w-3.5 h-3.5 ${
+                  savedItemIds.has(`term:card:${activeCard.id}`) ? 'fill-current' : ''
+                }`}
+              />
+              {savedItemIds.has(`term:card:${activeCard.id}`)
+                ? 'שמור בחשובים למבחן'
+                : 'שמור לחשובים למבחן'}
+            </button>
           </div>
 
           {/* 3D Flip Card */}
